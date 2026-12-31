@@ -1,0 +1,55 @@
+async function check(page,shot){
+const run=f=>page.evaluate(f)
+await run(()=>{
+ cfg.events=false;cfg.end=4;cfg.variant=1;cfg.cats=categories.map((x,i)=>i)
+ start()
+ for(let q of deck){
+ r=g.r={id:0,opp:2,type:'Solo',phase:'ready',event:-1}
+ question(q);begin()
+ if(!q.a&&q.c!==11||q.options&&!q.options.includes(q.a))throw Error(q.id)
+ if(q.memory)expire()
+ if(q.order)for(let i=0;i<4;i++)action('tile','0')
+ if(q.clues)action('hint')
+ if(q.options)action('answer','0')
+ else if(q.c!==11)action('reveal')
+ if(!app.innerText.trim()||app.innerText.includes('undefined'))throw Error(q.id+' '+app.innerText)
+ }
+ r=g.r={id:0,opp:2,type:'Solo',phase:'ready',event:-1}
+ question(deck.find(q=>q.pics&&!q.memory));begin()
+})
+await shot('pics')
+await run(()=>{
+ for(let i=0;i<20;i++){
+ r=g.r={id:0,opp:2,type:'Duell',phase:'ready',event:-1,b:i,bottle:1}
+ begin()
+ if(kind()==='react')action('pad','1')
+ if(kind()==='tap')action('pad','0')
+ if(kind()==='stop')for(let j=0;j<4;j++)action('watch')
+ if(r.words)action('word','1')
+ while(r.deadline)expire()
+ if(!app.querySelector('[data-a^="win"]'))throw Error('battle '+i)
+ }
+ r=g.r={id:0,opp:2,type:'Team',phase:'ready',event:-1,sup:true}
+ question(deck[0]);begin();action('reveal');g.glass=3;evaluate(-1)
+ if(!r.glass||g.glass!==0)throw Error('glass')
+ action('countGlass');spin();expire();take()
+ if(g.p[0].glass!==1)throw Error('glass total')
+ action('undo')
+ if(g.p[0].glass||g.glass!==3)throw Error('undo')
+ g.p[0].xp=490;evaluate(0)
+ if(g.p[0].tokens!==1)throw Error('token')
+ spin();expire()
+})
+await shot('spin')
+await run(()=>{
+ action('double','me');expire()
+ if(g.p[0].tokens||g.p[0].doubles!==1)throw Error('double')
+ take();finish()
+ cfg.team=false;cfg.end=0;cfg.target=0;cfg.battle=0;cfg.events=false;cfg.choice=false;cfg.cats=[0];start()
+ for(let i=0;i<6;i++){begin();action('reveal');evaluate(r.id);spin();expire();take()}
+ if(screen!=='result'||hist[0].turn!==6)throw Error('end')
+ console.log('passed')
+})
+await shot('result')
+}
+module.exports=check

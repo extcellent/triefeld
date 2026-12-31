@@ -12,7 +12,7 @@ const small=(n,a,l)=>`<button data-a="${a}" class="icon" aria-label="${l}">${ico
 const title=(t,sub='')=>`<h2>${t}</h2><p>${sub}</p>`
 const display=n=>esc(n.name)
 let pref=read('prefs',{sound:true,vibrate:true}), custom=read('cards',[]),hist=read('history',[]),seen=read('seen',[])
-let cfg=read('cfg',{team:true,teams:[['Team Lila','',''],['Team Blau','','']],solo:['',''],colors:[0,1],end:0,limit:10,diff:0,battle:2,variant:0,super:true,double:true,items:true,events:true,timer:true,choice:true,cats:categories.map((x,i)=>i).filter(i=>i!==11)})
+let cfg=read('cfg',{team:true,teams:[['Team Lila','',''],['Team Blau','','']],solo:['',''],colors:[0,1],end:0,limit:10,target:2,diff:0,battle:2,variant:0,super:true,double:true,items:true,events:true,timer:true,choice:true,cats:categories.map((x,i)=>i).filter(i=>i!==11)})
 let g=read('game',null),r=g?.r,screen='home',undo=read('undo',null),audio,notice,wake,editImage='',lastTick=0
 const save=()=>{write('game',g);write('prefs',pref);write('cfg',cfg)}
 function toast(t){$('#toast').textContent=t;clearTimeout(notice);notice=setTimeout(()=>$('#toast').textContent='',2900)}
@@ -73,7 +73,7 @@ function start(){
 function draw(a){
  let fresh=a.filter(x=>!seen.includes(x.id))
  if(!fresh.length){seen=seen.filter(id=>!a.some(x=>x.id===id));fresh=a}
- const x=pick(fresh);seen.push(x.id);write('seen',seen);return x
+ const cat=pick([...new Set(fresh.map(q=>q.c))]);const x=pick(fresh.filter(q=>q.c===cat));seen.push(x.id);write('seen',seen);return x
 }
 function next(){
  let team=all()[g.t],people=members(g.t),p=people[team.turns%people.length],opp=pick(g.p.filter(x=>x.t!==g.t))
@@ -101,15 +101,17 @@ function next(){
 function question(q){r.q=q.id;delete r.choices
  if(q.c===7||q.c===11)r.type='Offen'
  if(q.options)r.options=mix(q.options)
+ if(q.order){r.tiles=mix(q.order);r.picked=[]}
+ if(q.clues)r.hint=0
 }
 const card=()=>deck.find(x=>x.id===r.q)||custom.find(x=>x.id===r.q)
 const kind=()=>battles[r.b]?.[2]
-const xp=()=> (r.sup?350:r.b!=null?150:[0,50,100,150][card()?.d]||0)*(r.event===1?3:r.event===7?2:1)
+const xp=()=> (r.sup?350:card()?.clues?200-50*r.hint:r.b!=null?150:[0,50,100,150][card()?.d]||0)*(r.event===1?3:r.event===7?2:1)
 function gain(x,n){let old=level(x);x.xp+=n;x.points+=n
  if(level(x)>old){r.levelUp=true;if(cfg.double)x.tokens=Math.min(2,x.tokens+level(x)-old)}}
 function evaluate(id){
  undo=structuredClone(g);write('undo',undo)
- let winner=g.p[id],correct=!!winner,who=winner||actor(),isTeam=r.type==='Team'
+ let winner=g.p[id],correct=!!winner,who=winner||(kind()==='bottle'?g.p[r.bottle]:actor()),isTeam=r.type==='Team'
  if(kind()==='bomb'){correct=false;winner=null}
  let targets=isTeam?members(actor().t):[who]
  for(let x of [...targets,...(cfg.team?[g.teams[who.t]]:[])]){
@@ -157,7 +159,7 @@ function take(skip=false,shield=false){
 }
 function ended(){return [g.turn>=cfg.limit*all().length,g.left<=0,all().some(x=>x.points>=cfg.limit),all().some(x=>level(x)>=cfg.limit),false][cfg.end]}
 function finish(){hist=[{...g,team:cfg.team,date:new Date().toLocaleDateString('de-DE')},...hist].slice(0,30);write('history',hist);g=null;undo=null;write('undo',null);go('result')}
-const clock=ms=>Math.floor(ms/60000)+':'+String(Math.ceil(ms/1000)%60).padStart(2,'0')
+const clock=ms=>Math.floor(Math.ceil(ms/1000)/60)+':'+String(Math.ceil(ms/1000)%60).padStart(2,'0')
 function meter(x){return `<div class="meter"><div class="spread row">${name(x)}<small>${x.shield?'🛡 ':''}${x.tokens?'×2 · '+x.tokens+' / ':''}LV ${level(x)} · ${x.xp%500}/500</small></div><div><i style="width:${x.xp%500/5}%;background:${x.color}"></i></div></div>`}
 function play(){
  const q=card(),p=actor(),b=battles[r.b],i=r.phase,cat=q?categories[q.c]:b?'Battle':'Kategorie',op=g.p[r.opp]
@@ -177,11 +179,13 @@ function play(){
  let sol=i==='solution',hidden=q.memory&&i!=='memory'&&!sol
  html=`<div class="center"><div class="badge">${r.sup?'SUPER · ':''}${cat} · +${xp()} XP</div>
  ${timer()}<h3 class="question">${esc(hidden?q.memory:q.q)}</h3>
- ${q.img?`<div class="photo ${sol?'':q.effect}"><img src="${q.img}" style="transform-origin:${q.x}% ${q.y}%" alt="Rätselbild"></div>`:''}
- ${q.pics&&!hidden?`<div class="pics ${q.memory?'nine':''}">${q.pics.map(v=>'<div>'+v+'</div>').join('')}</div>`:''}
- ${i==='memory'?'':q.c===11?players(g.p):sol?`<article class="answer"><small>LÖSUNG</small><h3>${esc(q.a)}</h3>${q.note?esc(q.note):''}</article>
+ ${q.clues?`<article>${q.clues.slice(0,sol?4:r.hint+1).join('<br>')}${!sol&&r.hint<3?btn('Nächster Tipp · −50 XP','hint'):''}</article>`:''}
+ ${q.order&&!sol?`<p>${r.picked.join(' → ')}</p>${r.tiles.map((t,i)=>btn(t,'tile:'+i)).join('')}${btn('Neu sortieren','resetOrder','text')}`:''}
+ ${q.pic||q.img?`<div class="photo ${sol?'':q.effect}">${!sol&&q.effect==='pixel'?'<canvas width="10" height="10"></canvas>':`<img src="${q.img||art[q.pic]}" style="transform-origin:${q.x??47}% ${q.y??45}%" alt="Rätselbild">`}</div>`:''}
+ ${q.pics&&!hidden?`<div class="pics ${q.memory?'nine':''}">${q.pics.map(v=>'<div><img src="'+art[v]+'" alt=""></div>').join('')}</div>`:''}
+ ${i==='memory'?'':q.c===11?players(g.p):sol?`<article class="answer"><small>LÖSUNG</small><h3>${q.memory?'<img width="68" src="'+art[q.a]+'">':esc(q.a)}</h3>${q.note?esc(q.note):''}</article>
  ${r.answer!=null?`<p>${r.answer===q.a?'Richtig!':'Falsch · '+esc(r.answer)}</p>${btn('Zur Truhe','win:'+(r.answer===q.a?r.id:-1),'primary')}`:r.type==='Offen'?'<p>Wer gewinnt?</p>'+players(g.p)+btn('Niemand','win:-1','text'):`<div class="row">${btn('Falsch','win:-1','bad','X')}${btn('Richtig','win:'+r.id,'primary','Check')}</div>`}`:
- r.options&&r.type!=='Offen'?r.options.map((v,j)=>btn(esc(v),'answer:'+j)).join(''):`${r.options?r.options.map(esc).join(' · '):''}${btn('Lösung aufdecken','reveal','primary','Eye')}`}</div>`
+ q.order?'':r.options&&r.type!=='Offen'?r.options.map((v,j)=>btn(esc(v),'answer:'+j)).join(''):`${r.options?r.options.map(esc).join(' · '):''}${btn('Lösung aufdecken','reveal','primary','Eye')}`}</div>`
  }
  return heads+html
 }
@@ -198,7 +202,7 @@ function begin(){
  if(kind()==='bottle')seconds=2
  if(['words','animal','mime'].includes(kind())){
  seconds=60;r.count=0
- r.words=mix((kind()==='animal'?'Affe Hund Katze Pferd Esel Schwein Kuh Löwe Schlange Ente Hahn Frosch Wolf Schaf Biene Elefant Möwe Eule Ziege Huhn':'Staubsauger Astronaut Fußball Zahnarzt Geburtstag Trampolin Disco Polizei Spiegel Schwimmen Kaktus Zähneputzen Gorilla Hochzeit Golf Klavierangriff Skifahren Toast Fliege Schnarchen Regenbogen Rakete Supermarkt Kochen Koffer Pirat Zombie Rasieren Klettern Popcorn Verstecken Wecker Gitarre Achterbahn Angeln Eislaufen Einparken Fotografieren Pinguin Jonglieren').split(' '))
+ r.words=mix((kind()==='animal'?'Affe Hund Katze Pferd Esel Schwein Kuh Löwe Schlange Ente Hahn Frosch Wolf Schaf Biene Elefant Möwe Eule Ziege Huhn':'Staubsauger Astronaut Fußball Zahnarzt Geburtstag Trampolin Disco Polizei Spiegel Schwimmen Kaktus Zähneputzen Gorilla Hochzeit Golf Klavier Skifahren Toast Fliege Schnarchen Regenbogen Rakete Supermarkt Kochen Koffer Pirat Zombie Rasieren Klettern Popcorn Verstecken Wecker Gitarre Achterbahn Angeln Eislaufen Einparken Fotografieren Pinguin Jonglieren').split(' '))
  }
  if(seconds)r.deadline=Date.now()+seconds*1000
  render()
@@ -263,11 +267,28 @@ setInterval(()=>{
  if(r.phase==='rolling'&&now-lastTick>80+(3800-rem)**3/180000000){tone(400+Math.random()*200,.05);lastTick=now}
  }
 },50)
+function podium(a){
+ let order=[...a].sort((x,y)=>y.points-x.points).slice(0,3)
+ return '<div class="podium">'+order.map((x,i)=>`<div style="--pod:${x.color};--i:${i}">${i?'':icon('Crown')}${name(x)}<strong>${x.points}</strong></div>`).join('')+'</div>'
+}
+function download(){
+ const h=hist[0],a=[...(h.team?h.teams:[]),...h.p]
+ const c=document.createElement('canvas'),ctx=c.getContext('2d')
+ c.width=1080;c.height=340+110*a.length
+ ctx.fillStyle='#151122';ctx.fillRect(0,0,c.width,c.height)
+ function print(t,x,y,size,color='#fff'){ctx.fillStyle=color;ctx.font='bold '+size+'px Outfit, sans-serif';ctx.fillText(t,x,y,960)}
+ print('TRIEFELD',60,110,80,'#ccff49');print(h.date+'   /   '+h.turn+' Züge',60,170,34)
+ a.forEach((p,i)=>{
+ let y=260+i*110;print(p.name+'   ·   '+p.points+' Punkte   ·   Level '+level(p),60,y,40,p.color)
+ print(p.right+' richtig  /  '+p.wrong+' falsch  /  '+p.duels+' Duelle  /  '+p.sips+' Schlücke  /  '+p.shots+' Shots  /  '+p.glass+' Gläser',60,y+44,27)
+ })
+ const link=document.createElement('a');link.download='Triefeld.png';link.href=c.toDataURL();link.click()
+}
 function ranking(a){return [...a].sort((x,y)=>y.points-x.points).map((x,i)=>`<article><div class="row spread"><b>#${i+1} · ${name(x)}</b><strong>${x.points} Pkt</strong></div>${meter(x)}<p>${x.right} richtig · ${x.wrong} falsch · ${x.duels} Duellsiege<br>${x.lucky}/${x.doubles} Double gewonnen · ${x.xp} XP</p></article>`).join('')}
 function stats(h){
  let a=h.p,top=[...(h.team?h.teams:a)].sort((x,y)=>y.points-x.points)
  let awards=[['MVP','points'],['The Brain','right'],['Gladiator','duels'],['Glückspilz','lucky'],['Meme Lord',9],['Filmprofi',0]]
- return title(top.filter(x=>x.points===top[0].points).map(display).join(' & '),h.date+' · '+h.turn+' Züge')+ranking(top)+
+ return title(top.filter(x=>x.points===top[0].points).map(display).join(' & '),h.date+' · '+h.turn+' Züge')+podium(top)+ranking(top)+
  (h.team?'<h3>Einzelwertung</h3>'+ranking(a):'')+
  '<h3>Bestätigte Aktionen</h3><div class="table"><table><tr><th>Name</th><th>Schluck</th><th>Shot</th><th>Glas</th></tr>'+a.map(x=>`<tr><td>${display(x)}</td><td>${x.sips}</td><td>${x.shots}</td><td>${x.glass}</td></tr>`).join('')+'</table></div>'+
  awards.map(([t,k])=>{let val=x=>x[k]||x.by[k]||0,max=Math.max(...a.map(val));return max?`<p>${t} · ${a.filter(x=>val(x)===max).map(name).join(', ')}</p>`:''}).join('')
@@ -282,7 +303,7 @@ function editor(){return bar('Eigene Karten')+title('Euer Insider','Nur auf dies
  `<form id="create"><input required maxlength="200" name="q" placeholder="Frage"><input required maxlength="120" name="a" placeholder="Lösung">
  <label>Schwierigkeit<select name="d"><option value="1">Leicht</option><option value="2">Mittel</option><option value="3">Schwer</option></select></label>
  <input id="upload" type="file" accept="image/png,image/jpeg,image/webp"><div id="preview"></div>
- <label>Bildeffekt<select name="effect"><option value="zoom">Ausschnitt</option><option value="blur">Unscharf</option><option value="reveal">Langsam rauszoomen</option><option value="">Ganzes Bild</option></select></label>
+ <label>Bildeffekt<select name="effect"><option value="zoom">Ausschnitt</option><option value="pixel">Verpixelt</option><option value="blur">Unscharf</option><option value="reveal">Langsam rauszoomen</option><option value="">Ganzes Bild</option></select></label>
  <button class="primary">Speichern</button></form>
  ${custom.map((x,i)=>btn(esc(x.q),'delete:'+i,'','Trash2')).join('')}`}
 let fx=50,fy=50
@@ -316,9 +337,12 @@ function unpause(){if(g.paused&&r.deadline)r.deadline+=Date.now()-g.at;g.paused=
 function go(s){modal.close();screen=s;if(s==='editor')editImage=''
  if(s!=='play')wake?.release();render();window.scrollTo(0,0)}
 function render(){
+ if(screen==='play'||screen==='result')window.scrollTo(0,0)
  save()
  app.className=screen
- app.innerHTML=({home,mode,setup,options,play,editor,stats:historyPage,result:()=>bar('Siegerehrung')+stats(hist[0])+btn('Revanche','start','primary','RotateCcw')+btn('Aufstellung ändern','setup')+btn('Zum Menü','home')})[screen]()
+ app.innerHTML=({home,mode,setup,options,play,editor,stats:historyPage,result:()=>bar('Siegerehrung')+stats(hist[0])+btn('Ergebnis als Bild','download')+btn('Revanche','start','primary','RotateCcw')+btn('Aufstellung ändern','setup')+btn('Zum Menü','home')})[screen]()
+ const canvas=$('.pixel canvas')
+ if(canvas){const img=new Image();img.onload=()=>canvas.getContext('2d').drawImage(img,0,0,10,10);img.src=card().img||art[card().pic]}
 }
 function close(){modal.close();if(screen==='play'){unpause();render()}}
 modal.oncancel=e=>{e.preventDefault();close()}
@@ -326,8 +350,12 @@ function action(a,k,l){
  const n=+k,j=+l
  if(['home','setup','options','stats','editor'].includes(a))return go(a)
  switch(a){
+ case 'download':return download()
+ case 'fullscreen':
+ try{(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>toast('Vollbild nicht verfügbar'))}catch{toast('Vollbild nicht verfügbar')}
+ return close()
  case 'sound':pref.sound=!pref.sound;render();return
- case 'settings':return dialog(title('Einstellungen')+toggle('Sound','sound',pref)+toggle('Vibration','vibrate',pref)+btn('Fragen wiederholen','resetSeen')+'<p>Triefeld speichert alles lokal im Browser.</p>')
+ case 'settings':return dialog(title('Einstellungen')+toggle('Sound','sound',pref)+toggle('Vibration','vibrate',pref)+(document.fullscreenEnabled?btn('Vollbild wechseln','fullscreen'):'')+btn('Fragen wiederholen','resetSeen')+'<p>Triefeld speichert alles lokal im Browser.</p><p>Bildkarten mit <a href="https://github.com/jdecked/twemoji">Twemoji</a> von Twitter und Mitwirkenden · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>')
  case 'resetSeen':seen=[];write('seen',[]);toast('Fragen neu gemischt');return close()
  case 'toggle':
  if(k in pref){pref[k]=!pref[k];render();return action('settings')}
@@ -347,17 +375,22 @@ function action(a,k,l){
  case 'pause':pause();return dialog(title('Pause')+btn('Weiter','close','primary')+btn('Zwischenstand','scores')+(undo?btn('Letzte Wertung zurücknehmen','undo'):'')+btn('Speichern & Menü','home')+btn('Partie beenden','end','bad'))
  case 'scores':if(!g.paused)pause();return dialog(title('Zwischenstand')+ranking(all()))
  case 'glass':pause();return dialog(title('Superglas · '+g.glass+'/4','Jede falsche Superantwort füllt eine Karte. Die vierte löst die Wasserrunde aus.')+btn('Zwischenstand','scores'))
- case 'undo':g=undo;r=g.r;undo=null;write('undo',null);delete r.deadline;return go('play')
+ case 'undo':let remaining=g.left;g=undo;g.left=remaining;r=g.r;undo=null;write('undo',null);delete r.deadline;if(r.answer!=null){r.phase='ask';delete r.answer;if(r.tiles){r.picked=[];r.tiles=mix(card().order)}}if(r.b!=null){r.phase='ready';delete r.times;delete r.done;delete r.spun;delete r.victor}return go('play')
  case 'end':return dialog(title('Jetzt auswerten?')+btn('Zur Siegerehrung','finish','primary'))
  case 'finish':return finish()
  case 'resume':unpause();awake();return go('play')
  case 'close':return close()
  case 'choose':question(draw(pool().filter(x=>x.c===n)));break
  case 'begin':return begin()
+ case 'hint':r.hint++;break
+ case 'resetOrder':r.tiles=mix(card().order);r.picked=[];break
+ case 'tile':r.picked.push(r.tiles.splice(n,1)[0]);if(!r.tiles.length){
+ r.answer=r.type==='Offen'?null:r.picked.join(' → ');r.phase='solution';delete r.deadline
+ }break
  case 'answer':r.answer=r.options[n]
  case 'reveal':r.phase='solution';delete r.deadline;break
  case 'win':return evaluate(n)
- case 'bottleLoss':r.id=r.bottle;return evaluate(-1)
+ case 'bottleLoss':return evaluate(-1)
  case 'pad':
  if(kind()==='tap'){r.hits[n]++;$('.pads').querySelectorAll('button')[n].innerHTML=display(g.p[n?r.opp:r.id])+'<br>'+r.hits[n];return}
  r.early=!!r.deadline;r.victor=!!n!==r.early?r.opp:r.id;delete r.deadline;r.done=true;break
@@ -374,8 +407,13 @@ function action(a,k,l){
  }
  render()
 }
+document.addEventListener('pointerdown',e=>{
+ const pad=e.target.closest('.pad')
+ if(!pad)return
+ e.preventDefault();action(...pad.dataset.a.split(':'))
+})
 document.onclick=e=>{
- let target=e.target.closest('[data-a]');if(!target)return
+ let target=e.target.closest('[data-a]');if(!target||target.matches('.pad')&&e.detail)return
  if(window.AudioContext){audio??=new AudioContext();if(audio.state==='suspended')audio.resume()}
  tone(360,.045);action(...target.dataset.a.split(':'))
 }
