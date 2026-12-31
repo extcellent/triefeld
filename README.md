@@ -13,7 +13,7 @@ Deutschsprachiges Partyspiel für ein gemeinsames Handy. Wählt Solo oder Teams,
 - 650 Karten, 20 Battles und 15 Ereignisse. Enthalten sind auch Varianten wie Land → Hauptstadt und Hauptstadt → Land.
 - Mit „Eigene Karten“ lassen sich Bilder, Ausschnitte und Lösungen hinzufügen. Die Daten bleiben im lokalen Browserspeicher der jeweiligen Adresse. Ein anderer Browser oder eine andere Domain hat einen eigenen Spielstand. Beim Löschen der Websitedaten gehen auch eigene Karten verloren.
 - XP, Ranglisten und die letzten 30 Partien bleiben auf dem Gerät. Die Karriere ordnet Spieler über ihren Namen zu.
-- Alkohol ist optional. Standardmäßig ist die alkoholfreie Variante aktiv. Im Party-Modus sind Trinkaktionen freiwillig und einzeln überspringbar. Double gibt eine zusätzliche Aufgabe oder verdoppelt Minuspunkte.
+- Alkohol ist optional. Standardmäßig ist die alkoholfreie Variante aktiv. Im Party-Modus sind Trinkaktionen freiwillig und einzeln überspringbar. Double verdoppelt Schlücke oder Minuspunkte. Challenges, Zungenbrecher und Shots werden bei Double durch zwei freiwillige Schlücke ersetzt.
 - Die Web-App nutzt HTML, CSS und JavaScript ohne Backend. Neue Standardkarten in `deck.js` unten anhängen, damit die über den Index vergebenen Karten-IDs stabil bleiben. Bei Änderungen den Cache-Namen in `sw.js` erhöhen.
 
 ## Tests

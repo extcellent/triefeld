@@ -92,7 +92,7 @@ function next(){
  let available=battles.map((_,i)=>i).filter(i=>!g.used.includes(i))
  if(!available.length){g.used=[];available=battles.map((_,i)=>i)}
  r.b=pick(available);g.used.push(r.b)
- r.type=(!kind()||['tap','react','stop'].includes(kind()))?'Duell':'Minispiel'
+ r.type=(!kind()||['tap','react','stop','promi'].includes(kind()))?'Duell':'Minispiel'
  if(kind()==='bottle')r.bottle=pick(g.p).id
  }else if(!sup&&cfg.choice&&Math.random()<.2&&new Set(a.map(x=>x.c)).size>=3)r.choices=mix(new Set(a.map(x=>x.c))).slice(0,3)
  else question(draw(sup?hard:a))
@@ -133,14 +133,34 @@ function prize(i){
  else if(!cfg.variant&&i===3)t='Zungenbrecher'
  return [t,ic,c]
 }
-const tasks=['Mach zehn Sekunden lang einen Roboter nach.','Sprich einen Satz ohne den Buchstaben E.','Verkaufe der Runde einen unsichtbaren Stuhl.','Mach drei verschiedene Tiergeräusche.','Sag dreimal schnell „Blaukraut bleibt Blaukraut“.','Sprich eine Nachricht wie im Radio.','Erfinde einen Werbespruch für deine Socken.']
+const tasks=['Mach zehn Sekunden lang einen Roboter nach.','Sprich einen Satz ohne den Buchstaben E.','Mach drei verschiedene Tiergeräusche.','Sprich eine Nachricht wie im Radio.','Erfinde einen Werbespruch für deine Socken.']
+const tongue=['Blaukraut bleibt Blaukraut','Fischers Fritz fischt frische Fische','Zehn zahme Ziegen ziehen zehn Zentner Zucker','Brautkleid bleibt Brautkleid','Kleine Kinder können keine kleinen Kirschkerne knacken']
+function nextTask(key,list){
+ if(!g[key]?.length){
+  g[key]=mix(list)
+  if(g[key].at(-1)===g[key+'Last'])g[key].reverse()
+ }
+ return g[key+'Last']=g[key].pop()
+}
+function sipCount(i,double){
+ if(cfg.variant===2||i===4)return 0
+ if(double)return i===1?4:2
+ return i<2?i+1:0
+}
 function spin(double=false){
  const z=Math.random()
  if(double){
  let x=r.token==='team'?all()[g.p[r.owner].t]:g.p[r.owner]
  x.tokens--;x.doubles++;r.double=true
  let enemy=pick(g.p.filter(y=>y.t!==x.t));r.pair=[r.owner,enemy.id];r.result=Number(z<.5);r.target=r.pair[r.result];if(r.result)x.lucky++
- }else{r.result=z<.45?0:z<.73?1:z<.9?2:z<.97?3:4;r.prize=r.result;r.task=pick(tasks)}
+ }else{
+  const points=cfg.variant===2
+  const thresholds=points?[.45,.73,.90,.97,1]:[.57,.85,.90,.97,1]
+  r.result=thresholds.findIndex(limit=>z<limit)
+  r.prize=r.result
+  if(!points&&r.prize===2)r.task=nextTask('challenges',tasks)
+  if(!cfg.variant&&r.prize===3)r.tongue='Sag dreimal schnell „'+nextTask('tongues',tongue)+'“.'
+ }
  r.strip=Array.from({length:34},(_,i)=>i===29?r.result:double?i%2:Math.floor(Math.random()*5))
  r.phase='rolling';r.deadline=Date.now()+3800;render()
 }
@@ -149,7 +169,7 @@ function take(skip=false,shield=false){
  if(shield)x.shield--
  if(!skip){
  if(cfg.variant===2){let y=all()[x.t];y.points=Math.max(0,y.points-[25,50,75,100,150][i]*m);if(cfg.team)x.points=Math.max(0,x.points-[25,50,75,100,150][i]*m)}
- else if(i<2)x.sips+=i+1
+ else if(sipCount(i,r.double))x.sips+=sipCount(i,r.double)
  else if(i===3&&cfg.variant===1)x.shots++
  else if(i===4){gain(x,100);if(cfg.team)gain(all()[x.t],100);if(cfg.items)x.shield=1}
  }
@@ -196,6 +216,7 @@ function begin(){
  let seconds=cfg.timer?(r.event===0?10:r.event===6?50:30):0
  if(r.b!=null)seconds=0
  if(card()?.memory){r.phase='memory';seconds=5}
+ if(kind()==='promi'){r.speaker=r.id;seconds=15}
  if(kind()==='tap'){r.hits=[0,0];seconds=10}
  if(kind()==='react')seconds=2+Math.random()*4
  if(kind()==='bomb')seconds=12+Math.random()*25
@@ -210,6 +231,11 @@ function begin(){
 function mini(b,p,op){
  const k=kind(),left=r.deadline
  let body=`<p>${b[1]}</p>`
+ if(k==='promi'){
+  if(r.done)return `<div class="center">${title(r.passed?'Aufgegeben!':'Zeit vorbei!',display(g.p[r.speaker])+' verliert.')}${btn('Sieg · '+display(g.p[r.victor]),'win:'+r.victor,'primary','Trophy')}</div>`
+  if(r.speaker==null){r.speaker=r.id;r.deadline=Date.now()+15000}
+  return `<div class="center"><div class="badge">Promi-Pingpong</div>${title(display(g.p[r.speaker]),'ist dran')}${timer()}${body}${btn('Weiter','promiNext','primary huge','ArrowRight')}${btn('Aufgeben','promiPass','text')}</div>`
+ }
  if(k==='react'||k==='tap'){
  if(!r.done)return `<div class="pads">${[p,op].map((x,i)=>btn(display(x)+'<br>'+(r.hits?r.hits[i]:left?'Warten …':'JETZT!'),'pad:'+i,'pad '+(!left?'green':''))).join(timer())}</div>`
  body+=`<h3>${r.hits?r.hits.join(' : '):r.early?'Frühstart!':'Schneller Finger!'}</h3>`
@@ -239,16 +265,18 @@ function roulette(){
  const [l,s,col]=r.double?[display(g.p[r.pair[v]]),'User',g.p[r.pair[v]].color]:prize(v)
  return `<div style="--c:${col}">${icon(s)}${l}</div>`}).join('')}</div></div>`
  if(roll)return main+title(r.double?'Double!':'Die Truhe')+strip+'</div>'
- let task=cfg.variant===2?'−'+[25,50,75,100,150][i]*(r.double?2:1)+' Punkte':i===2?r.task:i===4?'+100 XP'+(cfg.items?' und Schutzschild':''):i===3&&!cfg.variant?tasks[4]:label+' · freiwillig, Wasser geht immer'
- if(r.double&&cfg.variant!==2)task+=' Zusätzlich: '+tasks[(tasks.indexOf(r.task)+1)%tasks.length]
+ let task=cfg.variant===2?'−'+[25,50,75,100,150][i]*(r.double?2:1)+' Punkte':i===2?r.task:i===4?'+100 XP'+(cfg.items?' und Schutzschild':''):i===3&&!cfg.variant?(r.tongue||'Sag dreimal schnell „Blaukraut bleibt Blaukraut“.'):label+' · freiwillig, Wasser geht immer'
+ if(r.double&&cfg.variant!==2)task=sipCount(i,true)+' Schlücke · freiwillig, Wasser geht immer'
+ const doubleLabel=cfg.variant===2?'Double':'Double → '+sipCount(i,true)+' Schlücke'
  return main+strip+`<h2 style="color:${c}">${display(x)}</h2><p>${task}</p>${btn('Bestätigen','take','primary','Check')}
- ${!r.double&&i!==4?[[owner,'me'],...(cfg.team?[[t,'team']]:[])].map(([y,k])=>y.tokens?btn('Double · '+display(y),'double:'+k,'double','Zap'):'').join(''):''}
+ ${!r.double&&i!==4?[[owner,'me'],...(cfg.team?[[t,'team']]:[])].map(([y,k])=>y.tokens?btn(doubleLabel+' · '+display(y),'double:'+k,'double','Zap'):'').join(''):''}
  ${x.shield&&i!==4?btn('Schild benutzen','shield','','Shield'):''}${cfg.variant!==2?btn('Auslassen','skip','text'):''}</div>`
 }
 function expire(){
  delete r.deadline;tone(740,.25);buzz()
  if(r.phase==='rolling')r.phase='reward'
  else if(r.phase==='memory'){r.phase='ask';if(cfg.timer)r.deadline=Date.now()+30000}
+ else if(kind()==='promi'){r.done=true;r.victor=r.speaker===r.id?r.opp:r.id}
  else if(kind()==='tap'){r.done=true;let [a,b]=r.hits;if(a!==b)r.victor=a>b?r.id:r.opp}
  else if(kind()==='bottle'&&!r.spun){r.spun=true;r.deadline=Date.now()+10000}
  else if(r.words)r.done=true
@@ -360,7 +388,7 @@ function action(a,k,l){
  case 'toggle':
  if(k in pref){pref[k]=!pref[k];render();return action('settings')}
  cfg[k]=!cfg[k];break
- case 'rules':return dialog(title('So geht’s')+`<p>Legt das Handy in die Mitte. Ihr spielt einzeln oder als Teams. Pro Runde kommt jede Seite einmal dran.</p><h3>Antworten</h3><p>Solo antwortet nur die angezeigte Person. Im Team dürft ihr beraten. Bei offenen Fragen gewinnt die erste richtige oder beste Schätzung. Bei „Wer würde …“ stimmt ihr ab. Der Timer ist ein Signal, ihr entscheidet am Tisch.</p><h3>Truhe & Double</h3><p>Richtig? Ein Gegner bekommt die Aufgabe. Falsch? Du selbst. Alle 500 XP gibt es ein Level und bei aktiviertem Double einen Token, maximal zwei. Double lost mit 50:50 zwischen dir und der Gegenseite aus. Doppelte Minuspunkte oder eine Zusatzaufgabe. Schilde blocken eine Aufgabe.</p><h3>Superglas</h3><p>Vier verpasste Superfragen füllen das gemeinsame Glas. Bei der vierten gibt es eine freiwillige Wasserrunde. Alle Trinkaktionen sind freiwillig und einzeln bestätigbar.</p><h3>Sieg</h3><p>Das Spiel endet beim gewählten Ziel. Es gewinnt, wer die meisten Punkte hat. Teamfragen geben allen Mitgliedern XP, dem Team einmal. Bei Gleichstand teilt ihr den Sieg.</p>`)
+ case 'rules':return dialog(title('So geht’s')+`<p>Legt das Handy in die Mitte. Ihr spielt einzeln oder als Teams. Pro Runde kommt jede Seite einmal dran.</p><h3>Antworten</h3><p>Solo antwortet nur die angezeigte Person. Im Team dürft ihr beraten. Bei offenen Fragen gewinnt die erste richtige oder beste Schätzung. Bei „Wer würde …“ stimmt ihr ab. Der Timer ist ein Signal, ihr entscheidet am Tisch.</p><h3>Truhe & Double</h3><p>Richtig? Ein Gegner bekommt die Aufgabe. Falsch? Du selbst. Alle 500 XP gibt es ein Level und bei aktiviertem Double einen Token, maximal zwei. Double lost mit 50:50 zwischen dir und der Gegenseite aus. Aus einem Schluck werden zwei, aus zwei werden vier. Bei einer Challenge, einem Zungenbrecher oder Shot ersetzt Double die Aufgabe durch zwei freiwillige Schlücke. Im Punktemodus verdoppelt sich der Abzug. Schilde blocken eine Aufgabe.</p><h3>Superglas</h3><p>Vier verpasste Superfragen füllen das gemeinsame Glas. Bei der vierten gibt es eine freiwillige Wasserrunde. Alle Trinkaktionen sind freiwillig und einzeln bestätigbar.</p><h3>Sieg</h3><p>Das Spiel endet beim gewählten Ziel. Es gewinnt, wer die meisten Punkte hat. Teamfragen geben allen Mitgliedern XP, dem Team einmal. Bei Gleichstand teilt ihr den Sieg.</p>`)
  case 'new':return dialog(title('Partie ersetzen?','Der aktive Spielstand geht verloren.')+btn('Neue Partie','discard','bad'))
  case 'discard':g=null;undo=null;write('undo',null);return go('mode')
  case 'mode':if(!k)return go('mode');cfg.team=!!n;return go('setup')
@@ -375,7 +403,7 @@ function action(a,k,l){
  case 'pause':pause();return dialog(title('Pause')+btn('Weiter','close','primary')+btn('Zwischenstand','scores')+(undo?btn('Letzte Wertung zurücknehmen','undo'):'')+btn('Speichern & Menü','home')+btn('Partie beenden','end','bad'))
  case 'scores':if(!g.paused)pause();return dialog(title('Zwischenstand')+ranking(all()))
  case 'glass':pause();return dialog(title('Superglas · '+g.glass+'/4','Jede falsche Superantwort füllt eine Karte. Die vierte löst die Wasserrunde aus.')+btn('Zwischenstand','scores'))
- case 'undo':let remaining=g.left;g=undo;g.left=remaining;r=g.r;undo=null;write('undo',null);delete r.deadline;if(r.answer!=null){r.phase='ask';delete r.answer;if(r.tiles){r.picked=[];r.tiles=mix(card().order)}}if(r.b!=null){r.phase='ready';delete r.times;delete r.done;delete r.spun;delete r.victor}return go('play')
+ case 'undo':let remaining=g.left;g=undo;g.left=remaining;r=g.r;undo=null;write('undo',null);delete r.deadline;if(r.answer!=null){r.phase='ask';delete r.answer;if(r.tiles){r.picked=[];r.tiles=mix(card().order)}}if(r.b!=null){r.phase='ready';delete r.times;delete r.done;delete r.spun;delete r.passed;delete r.victor}return go('play')
  case 'end':return dialog(title('Jetzt auswerten?')+btn('Zur Siegerehrung','finish','primary'))
  case 'finish':return finish()
  case 'resume':unpause();awake();return go('play')
@@ -391,6 +419,14 @@ function action(a,k,l){
  case 'reveal':r.phase='solution';delete r.deadline;break
  case 'win':return evaluate(n)
  case 'bottleLoss':return evaluate(-1)
+ case 'promiNext':
+ case 'promiPass':
+ if(r.done||g.paused||kind()!=='promi')return
+ if(Date.now()>=r.deadline)return expire()
+ if(a==='promiPass'){r.passed=true;return expire()}
+ r.speaker=r.speaker===r.id?r.opp:r.id
+ r.deadline=Date.now()+15000
+ break
  case 'pad':
  if(kind()==='tap'){r.hits[n]++;$('.pads').querySelectorAll('button')[n].innerHTML=display(g.p[n?r.opp:r.id])+'<br>'+r.hits[n];return}
  r.early=!!r.deadline;r.victor=!!n!==r.early?r.opp:r.id;delete r.deadline;r.done=true;break

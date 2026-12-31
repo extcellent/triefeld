@@ -3,6 +3,33 @@ const run=f=>page.evaluate(f)
 await run(()=>{
  cfg.events=false;cfg.end=4;cfg.variant=1;cfg.cats=categories.map((x,i)=>i)
  start()
+ const promi=battles.findIndex(b=>b[2]==='promi')
+ if(promi<0)throw Error('Missing Promi-Pingpong')
+ r=g.r={id:0,opp:2,type:'Duell',phase:'ready',event:-1,b:promi}
+ begin()
+ if(r.speaker!==0||r.deadline-Date.now()<14500)throw Error('Promi start')
+ r.deadline=Date.now()+1000
+ action('promiNext')
+ if(r.speaker!==2||r.deadline-Date.now()<14500)throw Error('Promi switch')
+ r.deadline=Date.now()-1
+ action('promiNext')
+ if(r.victor!==0||r.deadline)throw Error('Promi timeout')
+ evaluate(r.victor)
+ if(r.target!==2)throw Error('Promi loser')
+ action('undo');begin();action('promiPass')
+ if(r.victor!==2)throw Error('Promi pass')
+ const cycle=tasks.map(()=>nextTask('challenges',tasks))
+ if(new Set(cycle).size!==tasks.length||nextTask('challenges',tasks)===cycle.at(-1))throw Error('Repeated task')
+ for(const [prizeId,count] of [[0,2],[1,4],[2,2],[3,2]]){
+  r=g.r={id:0,opp:2,type:'Solo',phase:'reward',event:-1,owner:0,target:2,prize:prizeId}
+  g.p[0].tokens=1
+  action('double','me');expire()
+  const x=g.p[r.target],before=x.sips
+  if(!app.innerText.includes(count+' Schlücke')||app.innerText.includes('Zusätzlich'))throw Error('Double text')
+  take()
+  if(x.sips!==before+count||x.shots)throw Error('Double totals')
+ }
+ start()
  for(let q of deck){
  r=g.r={id:0,opp:2,type:'Solo',phase:'ready',event:-1}
  question(q);begin()
