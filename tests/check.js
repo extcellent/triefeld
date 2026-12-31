@@ -33,6 +33,7 @@ await run(()=>{
  for(let q of deck){
  r=g.r={id:0,opp:2,type:'Solo',phase:'ready',event:-1}
  question(q);begin()
+ if([...(q.pics||[]),q.pic].some(k=>k&&!art[k]))throw Error('art '+q.id)
  if(!q.a&&q.c!==11||q.options&&!q.options.includes(q.a))throw Error(q.id)
  if(q.memory)expire()
  if(q.order)for(let i=0;i<4;i++)action('tile','0')
@@ -45,10 +46,37 @@ await run(()=>{
  question(deck.find(q=>q.pics&&!q.memory));begin()
 })
 await shot('pics')
+for(const id of ['ort-0','symbol-0','outline-2','flagge-2','detail-3']){
+ await page.evaluate(id=>{
+  r=g.r={id:0,opp:2,type:'Solo',phase:'ready',event:-1}
+  question(deck.find(q=>q.id===id));begin()
+ },id)
+ await page.evaluate(async()=>{for(const image of document.images)await image.decode()})
+ await shot(id)
+}
+await page.evaluate(async()=>{
+ const urls=new Set(deck.flatMap(q=>[q.img,...(q.pics||[]).map(k=>art[k]),art[q.pic]]).filter(Boolean))
+ for(const url of urls){
+  const image=new Image()
+  image.src=url
+  await image.decode()
+ }
+})
 await run(()=>{
- for(let i=0;i<20;i++){
+ if(deck.length!==3655||deck.filter(q=>q.special).length!==100||battles.length!==60)throw Error('pack size')
+ if(new Set(deck.map(q=>q.id)).size!==deck.length)throw Error('duplicate IDs')
+ for(let i=0;i<battles.length;i++){
  r=g.r={id:0,opp:2,type:'Duell',phase:'ready',event:-1,b:i,bottle:1}
+ r.variant=sampleVariant(battles[i][0])
  begin()
+ if(puzzleNew()){
+  if(r.studying)expire()
+  for(let turn=0;turn<12&&!r.done;turn++){
+   let at=r.digits?(r.digits[kind()==='reverse'?r.digits.length-r.progress-1:r.progress]+9)%10:r.tiles.indexOf(kind()==='sort'?Math.min(...r.tiles):r.expected)
+   puzzleTap(at)
+  }
+  if(r.victor!==r.id)throw Error('puzzle '+i)
+ }
  if(kind()==='react')action('pad','1')
  if(kind()==='tap')action('pad','0')
  if(kind()==='stop')for(let j=0;j<4;j++)action('watch')

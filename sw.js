@@ -1,4 +1,4 @@
-const key='triefeld-4',files=['./','./index.html','./style.css','./art.js','./game.js','./deck.js','./icons.js','./manifest.webmanifest','./assets/anton.woff2','./assets/outfit.woff2','./assets/dice.svg']
+const key='triefeld-5',files=['./','./index.html','./style.css','./art.js','./packs/core.js','./packs/atlas.js','./packs/chemie.js','./packs/kino.js','./packs/sport.js','./packs/wm.js','./packs/kultur.js','./packs/pop.js','./packs/wissen.js','./packs/netz.js','./packs/fakten.js','./packs/vergleiche.js','./packs/zahlen.js','./packs/schaetzen.js','./packs/bilder.js','./packs/grafik.js','./packs/maps.js','./packs/super.js','./packs/motive.js','./packs/battles.js','./packs/flow.js','./game.js','./deck.js','./icons.js','./manifest.webmanifest','./assets/anton.woff2','./assets/outfit.woff2','./assets/dice.svg']
 self.oninstall=e=>e.waitUntil(caches.open(key).then(c=>c.addAll(files)))
 self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('triefeld-')&&k!==key).map(k=>caches.delete(k)))).then(()=>clients.claim()))
 self.onfetch=e=>{if(e.request.method==='GET')e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)))}

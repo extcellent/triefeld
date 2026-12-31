@@ -1,0 +1,20 @@
+;(function({put}){
+const clues=`💊 🐇 🕶 💻|Matrix;🎈 🤡 🚲 🌧|Es;🏎 🍻 👨‍👩‍👦 🔧|Fast & Furious;🦁 🧊 🚪 👑|Die Chroniken von Narnia;🕵 🎻 🔍 🇬🇧|Sherlock;👨‍⚕️ 🦯 💊 🏥|Dr. House;🛋 ☕ 🗽 🍕|Friends;🧟 🏥 🏹 🚓|The Walking Dead;👨‍🔬 🧊 🛸 🚲|Stranger Things;💼 ⚖ 🗽 👔|Suits;☢ 🎮 🛋 ⚛|The Big Bang Theory;🏝 ✈ 🐻 ☁|Lost;⏳ 🕳 🌲 🟡|Dark;💉 🩸 🔪 🚤|Dexter;👑 🐉 ❄ 🐺|Game of Thrones;🖤 🎻 ✋ 🏫|Wednesday;💰 🦑 🟢 🔴|Squid Game;🚬 🧢 🐎 🇬🇧|Peaky Blinders;📜 🏃 🔒 🖋|Prison Break;👑 ♟ 🍷 💊|Das Damengambit
+;👽 🔫 🕶 👔|Men in Black;🚀 🌱 🤖 🗑|WALL·E;🦖 🌳 🦕 🥚|In einem Land vor unserer Zeit;🌹 🏰 📚 🕯|Die Schöne und das Biest;🐚 🧜 🦀 🎶|Arielle, die Meerjungfrau;🐟 👧 🏝 🌊|Vaiana;🐒 🐻 🌴 🐍|Das Dschungelbuch;🏹 🐻 👩‍🦰 🏰|Merida;🏮 👸 🦎 💇|Rapunzel – Neu verföhnt;🦊 🐰 🚓 🏙|Zoomania;🐘 🎪 🪶 🐭|Dumbo;🪵 👃 🤥 🐋|Pinocchio;🧞 🕌 🐒 💎|Aladdin;🐕 🐕 🍝 🕯|Susi und Strolch;🚗 🏁 🛣 🏜|Cars;🤠 🦎 🌵 💧|Rango;🐧 ❄ 🕺 🎵|Happy Feet;🐌 🏎 🏁 🍅|Turbo;🐝 ⚖ 🍯 🌼|Bee Movie;🎸 💀 🌼 🇲🇽|Coco
+;👹 🚪 ⚡ 👧|Die Monster AG;🧠 😊 😡 😢|Alles steht Kopf;🐉 🛡 🔥 🦿|Drachenzähmen leicht gemacht;🟢 👹 🐴 👑|Shrek;🐿 🌰 🦣 🧊|Ice Age;🦁 🦓 🦒 🦛|Madagascar;👓 🔬 🍌 🌕|Ich – Einfach unverbesserlich;🐕 🎈 👦 🏠|Oben;🎩 🍫 🏭 🎫|Charlie und die Schokoladenfabrik;🎄 🏠 👦 🪤|Kevin – Allein zu Haus;🎅 🟢 💔 🎁|Der Grinch;🚂 ❄ 🎫 🔔|Der Polarexpress;🧙 👠 🌪 🦁|Der Zauberer von Oz;☂ 👜 🎶 🏠|Mary Poppins;🧒 ⚔ 🧚 🏴‍☠️|Peter Pan;🦍 🏙 ✈ 👩|King Kong;🦎 ☢ 🏙 🇯🇵|Godzilla;🛳 🏴‍☠️ 🧭 🐙|Fluch der Karibik;🚢 🐅 🛶 🌅|Life of Pi;🛫 🏢 🛂 🧳|Terminal
+;💍 👰 🍻 🐯|Hangover;🥊 🏃 🥚 🪜|Rocky;🕶 🏍 🤖 🔥|Terminator;🤠 🐍 🏺 🪨|Indiana Jones;🏐 ✈ 🏝 📦|Cast Away;🧑‍🚀 🥔 🔴 🚀|Der Marsianer;🌊 🪐 ⏱ 📚|Interstellar;🦈 🌊 🏄 🩸|Der weiße Hai;🚕 🌌 🟠 🪨|Das fünfte Element;🎹 🌃 💃 ⭐|La La Land;🥁 🩸 🎼 🪑|Whiplash;🎭 🃏 🪜 🤡|Joker;🦇 🃏 🪙 🌃|The Dark Knight;🐺 💵 📈 🖊|The Wolf of Wall Street;🏜 🪱 🌶 👁|Dune;📺 ⛵ 🌅 🚪|Die Truman Show;🧼 👊 🏚 💣|Fight Club;🌲 🐻 ❄ 🏹|The Revenant;👩 👽 🖋 ⭕|Arrival;🚀 🎧 🌳 🦝|Guardians of the Galaxy`
+for(let [s,a] of rows(clues.replaceAll('\n','')))put('vier',8,2,'Vier Bilder · Welcher Film oder welche Serie?',a,{pics:s.split(' ')})
+const motifs=`🪗 Akkordeon;🪕 Banjo;🎺 Trompete;🎷 Saxofon;🥁 Trommel;🎹 Klavier;🎬 Filmklappe;🎞 Filmstreifen;🎥 Filmkamera;📻 Radio;📞 Telefonhörer;☎ Telefon;📠 Faxgerät;📟 Pager;📡 Satellitenschüssel;🔭 Teleskop;🔬 Mikroskop;💡 Glühbirne;🕯 Kerze;🔦 Taschenlampe;🕰 Kaminuhr;⏰ Wecker;🧭 Kompass;⛱ Sonnenschirm;🎡 Riesenrad;🎢 Achterbahn;🎠 Karussell;⛲ Springbrunnen;🗿 Moai;🛶 Kanu;🚁 Hubschrauber;🚂 Dampflok;🚎 Oberleitungsbus;🚛 Sattelschlepper;🛵 Motorroller;🛺 Rikscha;🚠 Seilbahn;🛩 Flugzeug;🚢 Schiff;🚤 Schnellboot;🎳 Bowling;🏓 Tischtennis;🥊 Boxhandschuh;⛸ Schlittschuh;🛹 Skateboard;🛼 Rollschuh;🎿 Ski;🎣 Angel;🏹 Bogen;🏆 Pokal;🦚 Pfau;🦩 Flamingo;🦉 Eule;🦇 Fledermaus;🐝 Biene;🦑 Kalmar;🐌 Schnecke;🦂 Skorpion;🦔 Igel;🦝 Waschbär;🦏 Nashorn;🦒 Giraffe;🦓 Zebra;🦛 Nilpferd;🐊 Krokodil;🐳 Wal;🐬 Delfin;🐡 Kugelfisch;🦞 Hummer;🦜 Papagei;🧄 Knoblauch;🍆 Aubergine;🥭 Mango;🍍 Ananas;🥥 Kokosnuss;🍅 Tomate;🧅 Zwiebel;🥦 Brokkoli;🍄 Pilz;🌽 Mais;🫖 Teekanne;🍿 Popcorn;🥐 Croissant;🥙 Fladenbrot;🌮 Taco;🧇 Waffel;🥞 Pfannkuchen;🧀 Käse;🍯 Honig;🍰 Torte;🧰 Werkzeugkasten;🔨 Hammer;🪓 Axt;🔩 Schraube;🪜 Leiter;🧯 Feuerlöscher;🧲 Magnet;🔋 Batterie;💾 Diskette;📀 DVD`.split(';').map(s=>s.split(' '))
+motifs.forEach(([pic,a],i)=>{
+ const options=[a,...[1,3,6].map(n=>motifs[10*Math.floor(i/10)+(i+n)%10][1])]
+ put('detail',8,i%3+1,i<50?'Pixelcheck · Welches Motiv ist das?':'Was siehst du im Ausschnitt?',a,{pic,effect:i<50?'pixel':i%2?'zoom':'reveal',options:i%3===0?options:undefined})
+})
+for(let i=0;i<40;i++){
+ const pics=Array.from({length:9},(_,j)=>motifs[(i*17+j*23)%100][0]),n=(i*7+3)%9
+ put('merk',8,2,'Fünf Sekunden · Merkt euch die Positionen!',pics[n],{pics,memory:'Was war '+['oben links','oben mittig','oben rechts','links in der Mitte','in der Mitte','rechts in der Mitte','unten links','unten mittig','unten rechts'][n]+'?'})
+}
+for(let id of 'DE AT CH IT FR ES PT BR JP KR ZA CA GB US AR MX GR SE NO FI DK IS PL CZ BE NL IE UA TR IN CN TH AU NZ EG MA KE CL CO JM PE ZA VN PH NP BT LK UY HR RS'.replace('PE ZA','PE GH').split(' ')){
+ const pic=[...id].map(c=>String.fromCodePoint(c.charCodeAt(0)+127397)).join('')
+ put('flagge',8,'NP BT LK UY HR RS GH PH VN KE CL'.includes(id)?3:1,'Zu welchem Land gehört diese Flagge?',new Intl.DisplayNames(['de'],{type:'region'}).of(id),{pic})
+}
+})(expansion)

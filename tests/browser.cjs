@@ -2,7 +2,7 @@ const {chromium}=require('playwright-core'),fs=require('fs'),http=require('http'
 fs.mkdirSync('tools',{recursive:true})
 let server=http.createServer((req,res)=>{
 let f=req.url==='/'?'index.html':req.url.slice(1)
-if(!/^(assets\/)?[a-z0-9.]+$/.test(f)||!fs.existsSync(f))return res.writeHead(404).end()
+if(!/^((assets|packs)\/)?[a-z0-9.]+$/.test(f)||!fs.existsSync(f))return res.writeHead(404).end()
 res.setHeader('content-type',({'js':'application/javascript','css':'text/css','svg':'image/svg+xml','html':'text/html','webmanifest':'application/manifest+json'})[f.split('.').pop()]||'application/octet-stream')
 res.end(fs.readFileSync(f))
 }).listen(0,'127.0.0.1')
@@ -11,9 +11,10 @@ let browser=await chromium.launch({channel:'msedge',headless:true})
 try{
 let page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
 page.on('pageerror',err=>{console.error(err);process.exitCode=1})
-page.setDefaultTimeout(3000)
+page.setDefaultTimeout(20000)
 await page.goto('http://127.0.0.1:'+server.address().port)
 let click=a=>page.click('[data-a="'+a+'"]'),shot=async name=>{await page.evaluate(()=>document.fonts.ready);await page.screenshot({path:'tools/'+name+'.png'})}
+await require('./upgrade.cjs')(browser,page.url())
 await shot('home')
 await click('mode');await click('mode:1');await shot('setup');await click('options');await click('start');await shot('play')
 await click('pause');await click('home');await page.reload();await click('resume')

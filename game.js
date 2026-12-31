@@ -13,6 +13,10 @@ const title=(t,sub='')=>`<h2>${t}</h2><p>${sub}</p>`
 const display=n=>esc(n.name)
 let pref=read('prefs',{sound:true,vibrate:true}), custom=read('cards',[]),hist=read('history',[]),seen=read('seen',[])
 let cfg=read('cfg',{team:true,teams:[['Team Lila','',''],['Team Blau','','']],solo:['',''],colors:[0,1],end:0,limit:10,target:2,diff:0,battle:2,variant:0,super:true,double:true,items:true,events:true,timer:true,choice:true,cats:categories.map((x,i)=>i).filter(i=>i!==11)})
+if(!cfg.packVersion){
+ if(categories.slice(0,11).every((_,i)=>cfg.cats.includes(i)))cfg.cats=[...new Set([...cfg.cats,13,14,15,16,17])]
+ cfg.packVersion=2
+}
 let g=read('game',null),r=g?.r,screen='home',undo=read('undo',null),audio,notice,wake,editImage='',lastTick=0
 const save=()=>{write('game',g);write('prefs',pref);write('cfg',cfg)}
 function toast(t){$('#toast').textContent=t;clearTimeout(notice);notice=setTimeout(()=>$('#toast').textContent='',2900)}
@@ -50,7 +54,7 @@ ${select('Battles','battle',['Aus','Selten','Normal','Oft'])}${select('Variante'
 <h3>Kategorien</h3><div class="chips">${categories.map((t,i)=>btn(t,'cat:'+i,'chip '+(cfg.cats.includes(i)?'selected':''))).join('')}</div>${btn(cfg.cats.length?'Alle abwählen':'Alle außer 18+','cats','text')}
 <p>${pool().length} Karten verfügbar · Eine Runde = ein Zug pro ${cfg.team?'Team':'Person'}.</p>
 ${cfg.variant===1?'<p>Nur für Erwachsene. Alle Aufgaben sind freiwillig. Wasser geht immer, Auslassen kostet nichts.</p>':''}${btn('Spiel starten','start','primary','Play')}`}
-function pool(){return [...deck,...custom].filter(x=>cfg.cats.includes(x.c)&&(!cfg.diff||x.d===cfg.diff))}
+function pool(){return [...deck,...custom].filter(x=>!x.special&&cfg.cats.includes(x.c)&&(!cfg.diff||x.d===cfg.diff))}
 function person(name,id,t,color){return {name,id,t,color,xp:0,points:0,right:0,wrong:0,duels:0,doubles:0,lucky:0,sips:0,shots:0,glass:0,tokens:0,shield:0,turns:0,by:{}}}
 const all=()=>cfg.team?g.teams:g.p
 const members=t=>g.p.filter(x=>x.t===t)
@@ -70,17 +74,14 @@ function start(){
  g={p,teams,turn:0,dir:1,t:0,glass:0,left:cfg.limit*60000,started:Date.now(),used:[],paused:false}
  undo=null;write('undo',null);awake();next()
 }
-function draw(a){
- let fresh=a.filter(x=>!seen.includes(x.id))
- if(!fresh.length){seen=seen.filter(id=>!a.some(x=>x.id===id));fresh=a}
- const cat=pick([...new Set(fresh.map(q=>q.c))]);const x=pick(fresh.filter(q=>q.c===cat));seen.push(x.id);write('seen',seen);return x
-}
 function next(){
  let team=all()[g.t],people=members(g.t),p=people[team.turns%people.length],opp=pick(g.p.filter(x=>x.t!==g.t))
  if(cfg.team)p.turns++
  team.turns++
  let a=pool(),hard=[...deck,...custom].filter(x=>cfg.cats.includes(x.c)&&x.d===3),z=Math.random()
  let sup=cfg.super&&z<.075&&hard.length>0, battle=!sup&&Math.random()<[0,.1,.25,.5][cfg.battle]
+ const fresh=availableCards(a)
+ const choices=[...new Set((fresh.length?fresh:a).map(x=>x.c))]
  let event=!battle&&!sup&&cfg.events&&Math.random()<.12?pick(events.map((_,i)=>i)):-1
  if(event===4&&!cfg.double||event===3&&!cfg.items)event=1
  if(event===2)g.dir*=-1
@@ -89,13 +90,16 @@ function next(){
  r=g.r={id:p.id,opp:opp.id,sup,event,phase:'ready',type:cfg.team&&people.length>1&&Math.random()<.42?'Team':'Solo'}
  if(event===5||!sup&&Math.random()<.075)r.type='Offen'
  if(battle){
- let available=battles.map((_,i)=>i).filter(i=>!g.used.includes(i))
- if(!available.length){g.used=[];available=battles.map((_,i)=>i)}
- r.b=pick(available);g.used.push(r.b)
- r.type=(!kind()||['tap','react','stop','promi'].includes(kind()))?'Duell':'Minispiel'
+ chooseBattle()
+ r.type=(!kind()||['tap','react','stop','promi','duel'].includes(kind()))?'Duell':'Minispiel'
  if(kind()==='bottle')r.bottle=pick(g.p).id
- }else if(!sup&&cfg.choice&&Math.random()<.2&&new Set(a.map(x=>x.c)).size>=3)r.choices=mix(new Set(a.map(x=>x.c))).slice(0,3)
- else question(draw(sup?hard:a))
+ }else if(!sup&&cfg.choice&&Math.random()<.2&&choices.length>=3)r.choices=mix(choices).slice(0,3)
+ else if(sup){
+  const specials=hard.filter(q=>q.special)
+  const original=hard.filter(q=>q.id.startsWith('q')||q.c===12)
+  const eligible=[...specials,...original]
+  question(draw(eligible.length?eligible:hard))
+ }else question(draw(a))
  go('play')
 }
 function question(q){r.q=q.id;delete r.choices
@@ -182,11 +186,12 @@ function finish(){hist=[{...g,team:cfg.team,date:new Date().toLocaleDateString('
 const clock=ms=>Math.floor(Math.ceil(ms/1000)/60)+':'+String(Math.ceil(ms/1000)%60).padStart(2,'0')
 function meter(x){return `<div class="meter"><div class="spread row">${name(x)}<small>${x.shield?'🛡 ':''}${x.tokens?'×2 · '+x.tokens+' / ':''}LV ${level(x)} · ${x.xp%500}/500</small></div><div><i style="width:${x.xp%500/5}%;background:${x.color}"></i></div></div>`}
 function play(){
- const q=card(),p=actor(),b=battles[r.b],i=r.phase,cat=q?categories[q.c]:b?'Battle':'Kategorie',op=g.p[r.opp]
+ const q=card(),p=actor(),b=r.b!=null?[battles[r.b][0],ruleFor(r.b,r.variant)]:null,i=r.phase,cat=q?categories[q.c]:b?'Battle':'Kategorie',op=g.p[r.opp]
  const heads=`<header>${small('Pause','pause','Pause')}<strong>Runde ${1+Math.floor(g.turn/all().length)}${cfg.end===0?' / '+cfg.limit:''}${cfg.end===1?' <span id="left">'+clock(g.left)+'</span>':''}</strong>
  ${cfg.super?btn([0,1,2,3].map(n=>`<i class="${g.glass>n?'full':''}"></i>`).join(''),'glass','cards'):small('Trophy','scores','Punkte')}</header>
  <div class="row spread">${name(p)} ${cfg.team?name(side()):''}<small>${side().points} PKT</small></div>`
  let html=''
+ if(b&&i==='ready'&&['Tabu kompakt','Wortlos zeichnen','Emoji-Gesicht'].includes(b[0]))b[1]='Nur die aktive Person schaut beim Start aufs Handy. Alle anderen raten.'
  if(i==='ready'){
  html=`<div class="center">${r.event>=0?'<article class="event">'+events[r.event]+'</article>':''}
  <div class="badge">${r.sup?'★ SUPERFRAGE':r.type}</div>
@@ -214,8 +219,9 @@ function timer(){return r.deadline?`<strong id="timer">${Math.max(0,Math.ceil((r
 function begin(){
  r.phase='ask'
  let seconds=cfg.timer?(r.event===0?10:r.event===6?50:30):0
- if(r.b!=null)seconds=0
+ if(r.b!=null)seconds=launchExtra()
  if(card()?.memory){r.phase='memory';seconds=5}
+ if(r.q?.startsWith('supersprint-'))seconds=30
  if(kind()==='promi'){r.speaker=r.id;seconds=15}
  if(kind()==='tap'){r.hits=[0,0];seconds=10}
  if(kind()==='react')seconds=2+Math.random()*4
@@ -231,10 +237,11 @@ function begin(){
 function mini(b,p,op){
  const k=kind(),left=r.deadline
  let body=`<p>${b[1]}</p>`
+ if(manualNew()||puzzleNew())return '<div class="center">'+extraUI(b)+'</div>'
  if(k==='promi'){
   if(r.done)return `<div class="center">${title(r.passed?'Aufgegeben!':'Zeit vorbei!',display(g.p[r.speaker])+' verliert.')}${btn('Sieg · '+display(g.p[r.victor]),'win:'+r.victor,'primary','Trophy')}</div>`
   if(r.speaker==null){r.speaker=r.id;r.deadline=Date.now()+15000}
-  return `<div class="center"><div class="badge">Promi-Pingpong</div>${title(display(g.p[r.speaker]),'ist dran')}${timer()}${body}${btn('Weiter','promiNext','primary huge','ArrowRight')}${btn('Aufgeben','promiPass','text')}</div>`
+  return `<div class="center"><div class="badge">${b[0]}</div>${title(display(g.p[r.speaker]),'ist dran')}${timer()}${body}${btn('Weiter','promiNext','primary huge','ArrowRight')}${btn('Aufgeben','promiPass','text')}</div>`
  }
  if(k==='react'||k==='tap'){
  if(!r.done)return `<div class="pads">${[p,op].map((x,i)=>btn(display(x)+'<br>'+(r.hits?r.hits[i]:left?'Warten …':'JETZT!'),'pad:'+i,'pad '+(!left?'green':''))).join(timer())}</div>`
@@ -275,6 +282,10 @@ function roulette(){
 function expire(){
  delete r.deadline;tone(740,.25);buzz()
  if(r.phase==='rolling')r.phase='reward'
+ else if(puzzleNew()&&r.phase==='ask'){
+  if(r.studying){r.studying=false;r.deadline=Date.now()+15000}
+  else {r.expired=true;endPuzzle(false)}
+ }
  else if(r.phase==='memory'){r.phase='ask';if(cfg.timer)r.deadline=Date.now()+30000}
  else if(kind()==='promi'){r.done=true;r.victor=r.speaker===r.id?r.opp:r.id}
  else if(kind()==='tap'){r.done=true;let [a,b]=r.hits;if(a!==b)r.victor=a>b?r.id:r.opp}
@@ -384,7 +395,7 @@ function action(a,k,l){
  return close()
  case 'sound':pref.sound=!pref.sound;render();return
  case 'settings':return dialog(title('Einstellungen')+toggle('Sound','sound',pref)+toggle('Vibration','vibrate',pref)+(document.fullscreenEnabled?btn('Vollbild wechseln','fullscreen'):'')+btn('Fragen wiederholen','resetSeen')+'<p>Triefeld speichert alles lokal im Browser.</p><p>Bildkarten mit <a href="https://github.com/jdecked/twemoji">Twemoji</a> von Twitter und Mitwirkenden · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>')
- case 'resetSeen':seen=[];write('seen',[]);toast('Fragen neu gemischt');return close()
+ case 'resetSeen':flow=emptyFlow();remember();if(g)g.used=[];seen=[];write('seen',[]);toast('Fragen neu gemischt');return close()
  case 'toggle':
  if(k in pref){pref[k]=!pref[k];render();return action('settings')}
  cfg[k]=!cfg[k];break
@@ -419,6 +430,7 @@ function action(a,k,l){
  case 'reveal':r.phase='solution';delete r.deadline;break
  case 'win':return evaluate(n)
  case 'bottleLoss':return evaluate(-1)
+ case 'puzzle':return puzzleTap(n)
  case 'promiNext':
  case 'promiPass':
  if(r.done||g.paused||kind()!=='promi')return
